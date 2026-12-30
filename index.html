@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="RouteSathi">
+    <title>RouteSathi — Delivery Boy Ka Asli Sathi</title>
+    <!-- RouteSathi App DP / Favicon & Dynamic PWA Manifest -->
+    <link id="appFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%230f172a'/%3E%3Cstop offset='100%25' stop-color='%23059669'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23bg)'/%3E%3Cpath d='M110 390 Q200 320 256 355 T402 315' fill='none' stroke='%2334d399' stroke-width='22' stroke-linecap='round' stroke-dasharray='26 20' opacity='0.85'/%3E%3Cpath d='M256 88 C185 88 128 145 128 216 C128 302 256 416 256 416 C256 416 384 302 384 216 C384 145 327 88 256 88 Z' fill='%23ffffff'/%3E%3Cpath d='M256 144 L318 176 L318 248 L256 280 L194 248 L194 176 Z' fill='%23f59e0b'/%3E%3Cpath d='M256 144 L318 176 L256 208 L194 176 Z' fill='%23fcd34d'/%3E%3Cpath d='M256 208 L256 280' stroke='%23b45309' stroke-width='8'/%3E%3C/svg%3E">
+    <link id="appleTouchIcon" rel="apple-touch-icon" href="">
+    <link id="pwaManifest" rel="manifest" href="">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Leaflet.js CSS (Free OpenStreetMap) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <!-- Leaflet.js Script -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <!-- Tesseract.js CDN (Real Sticker OCR Scanner) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+        .pb-safe {
+            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+        }
+        .custom-pin {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            font-weight: 900;
+            color: white;
+            border: 3px solid white;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            font-family: 'Inter', sans-serif;
+        }
+        .leaflet-popup-content-wrapper {
+            border-radius: 14px !important;
+            font-family: 'Inter', sans-serif !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-200 text-slate-900 font-sans min-h-screen flex justify-center">
+
+    <!-- Mobile App Shell -->
+    <div class="w-full max-w-md bg-slate-50 min-h-screen flex flex-col relative shadow-2xl border-x border-slate-300/80">
+
+        <!-- Toast Notification Container -->
+        <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[1000] w-[92%] max-w-sm flex flex-col gap-2 pointer-events-none"></div>
+
+        <!-- Custom Confirmation Modal (No browser confirm()) -->
+        <div id="confirmModal" class="hidden fixed inset-0 z-[1000] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-slate-900 text-base">Naya Din Shuru Karein?</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Aaj ke saare parcel clear honge, par aapke <b>Saved Gaon Pins</b> safe rahenge!</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                    <button id="cancelClearBtn" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+                        Nahi, Ruko
+                    </button>
+                    <button id="confirmClearBtn" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition">
+                        Haan, Reset Karo
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TOP HEADER -->
+        <header class="bg-slate-900 text-white px-4 pt-3.5 pb-3.5 sticky top-0 z-30 shadow-lg">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <!-- New RouteSathi App DP / Logo -->
+                    <div class="w-10 h-10 rounded-xl shadow-lg shadow-emerald-500/25 shrink-0 overflow-hidden border border-emerald-400/30">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="w-full h-full">
+                            <defs>
+                                <linearGradient id="rsHeaderBg" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#0f172a"/>
+                                    <stop offset="100%" stop-color="#059669"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="512" height="512" rx="112" fill="url(#rsHeaderBg)"/>
+                            <path d="M110 390 Q200 320 256 355 T402 315" fill="none" stroke="#34d399" stroke-width="24" stroke-linecap="round" stroke-dasharray="26 20" opacity="0.85"/>
+                            <path d="M256 88 C185 88 128 145 128 216 C128 302 256 416 256 416 C256 416 384 302 384 216 C384 145 327 88 256 88 Z" fill="#ffffff"/>
+                            <path d="M256 144 L318 176 L318 248 L256 280 L194 248 L194 176 Z" fill="#f59e0b"/>
+                            <path d="M256 144 L318 176 L256 208 L194 176 Z" fill="#fcd34d"/>
+                            <path d="M256 208 L256 280" stroke="#b45309" stroke-width="8"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-black tracking-tight leading-none text-white">RouteSathi</h1>
+                        <p class="text-[11px] text-emerald-300 font-semibold mt-0.5">Delivery Boy Ka Asli Sathi</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Stats Bar -->
+            <div class="grid grid-cols-4 gap-2 mt-3">
+                <div class="bg-white/10 rounded-xl px-2 py-1.5 text-center border border-white/10">
+                    <p class="text-[10px] text-slate-300 font-semibold">Total</p>
+                    <p id="statTotal" class="text-sm font-black text-white tabular-nums">0</p>
+                </div>
+                <div class="bg-amber-500/20 rounded-xl px-2 py-1.5 text-center border border-amber-400/30">
+                    <p class="text-[10px] text-amber-200 font-semibold">Baki</p>
+                    <p id="statPending" class="text-sm font-black text-amber-300 tabular-nums">0</p>
+                </div>
+                <div class="bg-emerald-500/20 rounded-xl px-2 py-1.5 text-center border border-emerald-400/30">
+                    <p class="text-[10px] text-emerald-200 font-semibold">Delivered</p>
+                    <p id="statDelivered" class="text-sm font-black text-emerald-300 tabular-nums">0</p>
+                </div>
+                <div class="bg-rose-500/20 rounded-xl px-2 py-1.5 text-center border border-rose-400/30">
+                    <p class="text-[10px] text-rose-200 font-semibold">Return</p>
+                    <p id="statReturn" class="text-sm font-black text-rose-300 tabular-nums">0</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN SCROLLABLE BODY -->
+        <main class="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-safe">
+
+            <!-- ========================================== -->
+            <!-- TAB 1: AAJ KA ROUTE (SMART GROUPING & KM)  -->
+            <!-- ========================================== -->
+            <section id="tab-route" class="tab-panel space-y-3.5">
+
+                <!-- GPS Location & Route Summary Card -->
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-3">
+                    <!-- Main Nearest Route Button -->
+                    <button id="gpsBtn" onclick="fetchUserGPS(true)" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98] text-white font-extrabold text-xs shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1.5 transition">
+                        <span>📡 Meri Location Se Nearest Route Banao</span>
+                    </button>
+
+                    <!-- Real GPS Status Banner -->
+                    <div id="gpsStatusBanner" class="flex items-center justify-between gap-2 text-[11px] bg-rose-50 px-2.5 py-2 rounded-lg border border-rose-200">
+                        <span id="gpsStatusLabel" class="font-bold text-rose-800 truncate">⚠️ GPS Off hai — Phone ki Location On karein</span>
+                        <button id="gpsRetryBtn" onclick="fetchUserGPS(true)" class="px-2 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[10px] shrink-0 transition">🔄 GPS Retry</button>
+                    </div>
+
+                    <!-- 3-Column Summary: Stops | Total KM | Bike Time -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="bg-slate-900 text-white rounded-xl p-2 text-center">
+                            <p class="text-[10px] text-slate-300 font-semibold">Total Stops</p>
+                            <p id="summaryStops" class="text-base font-black text-white tabular-nums">0</p>
+                        </div>
+                        <div class="bg-indigo-600 text-white rounded-xl p-2 text-center">
+                            <p class="text-[10px] text-indigo-200 font-semibold">Total KM</p>
+                            <p id="summaryKm" class="text-base font-black text-white tabular-nums">0 km</p>
+                        </div>
+                        <div class="bg-emerald-600 text-white rounded-xl p-2 text-center">
+                            <p class="text-[10px] text-emerald-100 font-semibold">Bike Time</p>
+                            <p id="summaryTime" class="text-base font-black text-white tabular-nums">0 min</p>
+                        </div>
+                    </div>
+
+                    <!-- Multi-Stop Google Maps Button -->
+                    <a id="fullRouteGmapsBtn" href="#" target="_blank" rel="noopener" class="hidden w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-extrabold text-xs shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
+                        <span>🚀 Pura Route Google Maps Mein Kholo</span>
+                    </a>
+                </div>
+
+                <!-- Detailed Village Stops & Parcel Cards -->
+                <div id="routeListContainer" class="space-y-4"></div>
+
+                <!-- Empty State -->
+                <div id="routeEmptyState" class="hidden bg-white rounded-2xl p-6 text-center border-2 border-dashed border-slate-300 space-y-3.5">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-slate-900 text-base">Aaj Ka Koi Parcel Nahi Hai</h3>
+                        <p class="text-xs text-slate-500 mt-1">Apna pehla parcel jodne ke liye niche button dabayein — Gaon Route, KM aur Bag # apne aap ban jayega!</p>
+                    </div>
+                    <div class="flex flex-col gap-2.5 pt-1">
+                        <button onclick="switchTab('add')" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 transition">
+                            + Pehla Parcel Jodo / Scan Karo
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 2: SCAN / JODO (CAMERA + VOICE + FORM) -->
+            <!-- ========================================== -->
+            <section id="tab-add" class="tab-panel hidden space-y-3.5">
+
+                <!-- Sticker Photo Scan & Voice Card -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-extrabold text-slate-900">Sticker Scan ya Bol Kar Likho</h2>
+                            <p class="text-[11px] text-slate-500">Photo lo ya mic dabakar gaon/naam bolo</p>
+                        </div>
+                    </div>
+
+                    <input type="file" id="stickerCameraInput" accept="image/*" capture="environment" class="hidden">
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="openCameraBtn" type="button" class="py-3 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
+                            <span>📷 Sticker Photo</span>
+                        </button>
+                        <button id="voiceInputBtn" type="button" class="py-3 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
+                            <span>🎤 Bol Kar Likho</span>
+                        </button>
+                    </div>
+
+                    <div id="scanPreviewBox" class="hidden rounded-xl bg-slate-50 border border-indigo-200 p-3 flex items-center gap-3">
+                        <img id="scanPreviewImg" src="" alt="Sticker Preview" class="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0">
+                        <div class="min-w-0 flex-1">
+                            <p id="scanStatusMsg" class="text-xs font-extrabold text-indigo-700">Sticker scan ho raha hai...</p>
+                            <p class="text-[11px] text-slate-600 mt-0.5">Details check karke niche Save dabayein</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Manual / Auto-Filled Parcel Form -->
+                <form id="addParcelForm" class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <h3 class="text-sm font-extrabold text-slate-900">Naya Parcel Details</h3>
+                        <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Asaan Form</span>
+                    </div>
+
+                    <!-- Parcel Type -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="parcelType" value="delivery" checked class="peer hidden">
+                            <div class="py-2 px-2 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 text-center font-bold text-xs text-slate-700 peer-checked:text-emerald-800 transition">
+                                📦 Delivery (Dena Hai)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="parcelType" value="pickup" class="peer hidden">
+                            <div class="py-2 px-2 rounded-xl border-2 border-slate-200 peer-checked:border-purple-600 peer-checked:bg-purple-50 text-center font-bold text-xs text-slate-700 peer-checked:text-purple-800 transition">
+                                🔄 Return Pickup
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Customer Naam *</label>
+                            <input type="text" id="inputName" required placeholder="Jaise: Rahul Sahu" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Mobile Number *</label>
+                            <input type="tel" id="inputPhone" required placeholder="9876543210" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <!-- Gaon Ka Naam with Saved Gaon Pins Datalist -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Gaon Ka Naam * (Saved Gaon list se chuno)</label>
+                        <input type="text" id="inputVillage" list="savedVillagesDatalist" required placeholder="Jaise: Rampur, Sitapur" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <datalist id="savedVillagesDatalist"></datalist>
+                        <div id="villageChipsContainer" class="flex flex-wrap gap-1.5 mt-2"></div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Landmark / Gali *</label>
+                        <input type="text" id="inputLandmark" required placeholder="Jaise: Hanuman Mandir ke side mein, Bijli Khambha" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Payment Type</label>
+                            <select id="inputPayType" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="cod">COD (Paisa Lena Hai)</option>
+                                <option value="prepaid">Prepaid (Pehle Paid)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">COD Amount (₹)</label>
+                            <input type="number" id="inputCod" min="0" value="0" placeholder="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 transition">
+                        ✓ Parcel Save Karo & Route Update Karo
+                    </button>
+                </form>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 3: MAP DEKHO (INTERACTIVE LEAFLET MAP) -->
+            <!-- ========================================== -->
+            <section id="tab-map" class="tab-panel hidden space-y-3">
+                <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-extrabold text-slate-900">🗺️ Live Route Map</h2>
+                            <p class="text-[11px] text-slate-500">Blue = Aapki Location • 1, 2, 3 = Gaon Stops</p>
+                        </div>
+                        <button onclick="fitMapToRoute()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] transition">
+                            🎯 Center Map
+                        </button>
+                    </div>
+
+                    <!-- Offline Fallback Notice -->
+                    <div id="mapOfflineNotice" class="hidden rounded-xl bg-amber-50 border border-amber-300 p-3 text-xs font-bold text-amber-900">
+                        ⚠️ Internet off hai — Map tiles load nahi ho rahe, par aapke <b>Saved Gaon Pins</b> aur KM route offline kaam kar rahe hain!
+                    </div>
+
+                    <!-- Interactive Map Container -->
+                    <div id="leafletMap" class="w-full h-[380px] rounded-xl border border-slate-200 z-10 overflow-hidden bg-slate-100"></div>
+
+                    <!-- Map Route Summary + Google Maps Launch -->
+                    <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700">
+                        <span id="mapSummaryText">0 Stops • 0 km</span>
+                        <a id="mapFullGmapsBtn" href="#" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-extrabold">
+                            Google Maps Kholo ↗
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 4: GAON PINS (OFFLINE VILLAGE MEMORY)  -->
+            <!-- ========================================== -->
+            <section id="tab-pins" class="tab-panel hidden space-y-3.5">
+
+                <!-- Save New Gaon Pin Card -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-extrabold text-slate-900">Gaon Pin Save Karo (Offline Ready)</h2>
+                            <p class="text-[11px] text-slate-500">Gaon mein pahunch kar ek baar save karo — hamesha yaad rahega</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Gaon Ka Naam *</label>
+                        <input type="text" id="pinVillageInput" placeholder="Jaise: Rampur, Chandanpur" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <!-- Primary Action: Capture Live GPS -->
+                    <button id="saveLivePinBtn" type="button" onclick="saveGaonPinViaGPS()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-extrabold text-xs shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition">
+                        <span>📍 Abhi Ki Live GPS Se Save Karo</span>
+                    </button>
+
+                    <!-- Secondary Action: Real Online Map Search (Nominatim) -->
+                    <button id="searchOnlinePinBtn" type="button" onclick="saveGaonPinViaOnlineSearch()" class="w-full py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-900 font-extrabold text-xs border border-sky-200 transition">
+                        🔍 Online Map Par Gaon Dhundo
+                    </button>
+
+                    <p id="pinActionStatus" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200"></p>
+                </div>
+
+                <!-- Saved Gaon Pins List -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-extrabold">Saved Gaon Pins</h3>
+                            <p class="text-[11px] text-slate-300">Bina internet ke bhi kaam karenge</p>
+                        </div>
+                        <span id="savedPinsCountBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-extrabold border border-emerald-400/30">0</span>
+                    </div>
+                    <div id="savedPinsListContainer" class="p-3 space-y-2.5 bg-slate-50">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 5: SHAAM KA HISAB                      -->
+            <!-- ========================================== -->
+            <section id="tab-hisab" class="tab-panel hidden space-y-4">
+
+                <!-- Cash & UPI Dashboard -->
+                <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-lg space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                        <div>
+                            <h2 class="text-base font-extrabold">Shaam Ka Hisab</h2>
+                            <p class="text-[11px] text-slate-400">Office / Hub mein jama karne ka pakka hisab</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-400/30">Aaj Ka</span>
+                    </div>
+
+                    <div class="bg-white/10 rounded-xl p-3 text-center border border-white/10">
+                        <p class="text-xs text-slate-300 font-semibold">Total Collection (Cash + UPI)</p>
+                        <p id="hisabTotalCollection" class="text-3xl font-black text-white mt-0.5 tabular-nums">₹0</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-emerald-500/20 rounded-xl p-3 border border-emerald-400/30">
+                            <p class="text-[11px] text-emerald-200 font-semibold">Total Cash Mila</p>
+                            <p id="hisabCash" class="text-xl font-black text-emerald-300 mt-0.5 tabular-nums">₹0</p>
+                        </div>
+                        <div class="bg-sky-500/20 rounded-xl p-3 border border-sky-400/30">
+                            <p class="text-[11px] text-sky-200 font-semibold">Total UPI Mila</p>
+                            <p id="hisabUpi" class="text-xl font-black text-sky-300 mt-0.5 tabular-nums">₹0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parcel Count Summary -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                    <h3 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-3">Parcel Ka Hisab</h3>
+                    <div class="grid grid-cols-3 gap-2.5 text-center">
+                        <div class="bg-emerald-50 rounded-xl p-3 border border-emerald-200">
+                            <p class="text-[11px] font-bold text-emerald-700">Delivered</p>
+                            <p id="hisabDeliveredCount" class="text-xl font-black text-emerald-800 mt-0.5 tabular-nums">0</p>
+                        </div>
+                        <div class="bg-rose-50 rounded-xl p-3 border border-rose-200">
+                            <p class="text-[11px] font-bold text-rose-700">Return</p>
+                            <p id="hisabReturnCount" class="text-xl font-black text-rose-800 mt-0.5 tabular-nums">0</p>
+                        </div>
+                        <div class="bg-amber-50 rounded-xl p-3 border border-amber-200">
+                            <p class="text-[11px] font-bold text-amber-700">Pending</p>
+                            <p id="hisabPendingCount" class="text-xl font-black text-amber-800 mt-0.5 tabular-nums">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Office Wapas Dene Wale Parcel (Return List) -->
+                <div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
+                    <div class="bg-rose-600 text-white px-4 py-3 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-extrabold">Office Wapas Dene Wale Parcel</h3>
+                            <p class="text-[11px] text-rose-100">Return List — Bag # dekh kar turant nikal lo</p>
+                        </div>
+                        <span id="returnListBadge" class="px-2.5 py-1 rounded-lg bg-white/20 text-white text-xs font-extrabold">0</span>
+                    </div>
+                    <div id="returnListContainer" class="p-3 space-y-2.5 bg-rose-50/40"></div>
+                </div>
+
+                <!-- Reset Button (Keeps Saved Gaon Pins Intact!) -->
+                <button id="openClearModalBtn" class="w-full py-3.5 px-4 rounded-xl bg-rose-100 hover:bg-rose-200 active:scale-[0.98] text-rose-800 font-extrabold text-sm border border-rose-300 flex items-center justify-center gap-2 transition">
+                    <span>🗑️ Naya Din Shuru Karo (Reset Parcels)</span>
+                </button>
+            </section>
+
+        </main>
+
+        <!-- BOTTOM NAVIGATION (5 COMPACT TABS) -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-200 px-1 py-1.5 flex items-center justify-around z-40 shadow-[0_-6px_20px_rgba(0,0,0,0.08)]">
+            <button onclick="switchTab('route')" id="nav-route" class="nav-btn flex flex-col items-center justify-center w-1/5 py-1.5 rounded-xl text-indigo-700 bg-indigo-50 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                </svg>
+                <span class="text-[10px] font-extrabold mt-0.5">Route</span>
+            </button>
+
+            <button onclick="switchTab('add')" id="nav-add" class="nav-btn flex flex-col items-center justify-center w-1/5 py-1.5 rounded-xl text-slate-500 hover:text-indigo-700 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span class="text-[10px] font-extrabold mt-0.5">Jodo</span>
+            </button>
+
+            <button onclick="switchTab('map')" id="nav-map" class="nav-btn flex flex-col items-center justify-center w-1/5 py-1.5 rounded-xl text-slate-500 hover:text-indigo-700 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/>
+                </svg>
+                <span class="text-[10px] font-extrabold mt-0.5">Map</span>
+            </button>
+
+            <button onclick="switchTab('pins')" id="nav-pins" class="nav-btn flex flex-col items-center justify-center w-1/5 py-1.5 rounded-xl text-slate-500 hover:text-indigo-700 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span class="text-[10px] font-extrabold mt-0.5">Pins</span>
+            </button>
+
+            <button onclick="switchTab('hisab')" id="nav-hisab" class="nav-btn flex flex-col items-center justify-center w-1/5 py-1.5 rounded-xl text-slate-500 hover:text-indigo-700 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                <span class="text-[10px] font-extrabold mt-0.5">Hisab</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <script>
+        /**
+         * RouteSathi — 100% Real GPS, Offline Gaon Pin Saver & Real Sticker OCR
+         */
+
+        const PARCELS_STORAGE_KEY = 'routesathi_v5_parcels';
+        const PINS_STORAGE_KEY = 'routesathi_v5_gaon_pins';
+
+        const RETURN_REASONS = [
+            'Phone Nahi Uthaya',
+            'Ghar Band Tha',
+            'Cancel Kiya',
+            'Galat Address'
+        ];
+
+        let state = {
+            userLocation: null, // Strictly real GPS only: { lat, lng, label } or null
+            savedPins: {},      // Permanent offline memory: { "rampur": { name, lat, lng, source: "Live GPS"|"Online Map" } }
+            villageOrder: [],   // Ordered lowercase keys of active villages
+            parcels: [],
+            openReturnBoxId: null
+        };
+
+        let computedRoute = {
+            stops: [],
+            totalKm: 0,
+            totalMins: 0
+        };
+
+        let leafletMap = null;
+        let mapLayerGroup = null;
+
+        // ==========================================
+        // 1. HAVERSINE KM & BIKE TIME (~25 KM/H)
+        // ==========================================
+        function haversineKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const toRad = deg => (deg * Math.PI) / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            // 1.25x road factor for village roads
+            return Number((R * c * 1.25).toFixed(1));
+        }
+
+        function estimateBikeMins(km) {
+            if (!km || km <= 0) return 0;
+            // ~25 km/h realistic village road bike speed
+            return Math.max(2, Math.round((km / 25) * 60));
+        }
+
+        // ==========================================
+        // 2. PERSISTENT OFFLINE STORAGE
+        // ==========================================
+        function loadState() {
+            try {
+                const rawPins = localStorage.getItem(PINS_STORAGE_KEY);
+                if (rawPins) state.savedPins = JSON.parse(rawPins) || {};
+
+                const rawParcels = localStorage.getItem(PARCELS_STORAGE_KEY);
+                if (rawParcels) {
+                    const parsed = JSON.parse(rawParcels);
+                    if (parsed.userLocation && typeof parsed.userLocation.lat === 'number') {
+                        state.userLocation = parsed.userLocation;
+                    }
+                    state.villageOrder = Array.isArray(parsed.villageOrder) ? parsed.villageOrder : [];
+                    state.parcels = Array.isArray(parsed.parcels) ? parsed.parcels : [];
+                }
+            } catch (e) {
+                console.warn('Storage load error:', e);
+            }
+        }
+
+        function saveState() {
+            localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify(state.savedPins));
+            localStorage.setItem(PARCELS_STORAGE_KEY, JSON.stringify({
+                userLocation: state.userLocation,
+                villageOrder: state.villageOrder,
+                parcels: state.parcels
+            }));
+        }
+
+        // ==========================================
+        // 3. GAON PIN SAVER (OFFLINE MEMORY)
+        // ==========================================
+        function upsertGaonPin(villageName, lat, lng, sourceLabel = 'GPS') {
+            const cleanName = villageName.trim();
+            if (!cleanName) return;
+            const key = cleanName.toLowerCase();
+            state.savedPins[key] = {
+                name: cleanName,
+                lat: Number(lat),
+                lng: Number(lng),
+                source: sourceLabel,
+                updatedAt: new Date().toLocaleDateString('en-IN')
+            };
+            saveState();
+            optimizeRouteNearestNeighbor();
+            renderAll();
+        }
+
+        function showPinStatus(msg) {
+            const el = document.getElementById('pinActionStatus');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        // Quick Pin Save directly from Route Card (Real Live GPS)
+        function quickSavePinFromCard(villageName) {
+            if (!navigator.geolocation) {
+                showToast('Phone mein GPS support nahi hai — Pins tab mein Online Map se dhundhein.', 'error');
+                document.getElementById('pinVillageInput').value = villageName;
+                switchTab('pins');
+                return;
+            }
+            showToast(`📍 ${villageName} ka Live GPS le rahe hain...`);
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    upsertGaonPin(villageName, pos.coords.latitude, pos.coords.longitude, 'Live GPS');
+                    showToast(`✓ ${villageName} ka Pin hamesha ke liye Save ho gaya!`);
+                },
+                () => {
+                    document.getElementById('pinVillageInput').value = villageName;
+                    switchTab('pins');
+                    showToast('GPS Off hai — Phone ki Location On karein ya Online Map se dhundhein.', 'error');
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        }
+
+        function saveGaonPinViaGPS() {
+            const vName = document.getElementById('pinVillageInput').value.trim();
+            if (!vName) {
+                showToast('Pehle Gaon ka naam likhein!', 'error');
+                return;
+            }
+            const btn = document.getElementById('saveLivePinBtn');
+            const origText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Live GPS Le Rahe Hain...</span>`;
+
+            if (!navigator.geolocation) {
+                btn.disabled = false;
+                btn.innerHTML = origText;
+                showToast('Phone mein GPS support nahi hai. Online Map button use karein.', 'error');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    btn.disabled = false;
+                    btn.innerHTML = origText;
+                    upsertGaonPin(vName, pos.coords.latitude, pos.coords.longitude, 'Live GPS');
+                    document.getElementById('pinVillageInput').value = '';
+                    showPinStatus(`✓ ${vName} ka Live GPS Pin (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}) offline save ho gaya!`);
+                    showToast(`📍 ${vName} ka Pin Save ho gaya!`);
+                },
+                () => {
+                    btn.disabled = false;
+                    btn.innerHTML = origText;
+                    showPinStatus('⚠️ GPS Off hai ya permission nahi mili. Phone ki Location On karein ya Online Map par dhundhein.');
+                    showToast('GPS Off hai — Phone ki Location On karein.', 'error');
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        }
+
+        async function saveGaonPinViaOnlineSearch() {
+            const vName = document.getElementById('pinVillageInput').value.trim();
+            if (!vName) {
+                showToast('Pehle Gaon ka naam likhein!', 'error');
+                return;
+            }
+            showPinStatus(`🔍 ${vName} ko OpenStreetMap par dhundh rahe hain...`);
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(vName + ', India')}`);
+                const data = await res.json();
+                if (data && data.length > 0) {
+                    const lat = parseFloat(data[0].lat);
+                    const lng = parseFloat(data[0].lon);
+                    upsertGaonPin(vName, lat, lng, 'Online Map');
+                    document.getElementById('pinVillageInput').value = '';
+                    showPinStatus(`✓ ${vName} Online Map se mil gaya aur Offline Save ho gaya!`);
+                    showToast(`✓ ${vName} ka Map Pin Save ho gaya!`);
+                } else {
+                    showPinStatus(`⚠️ "${vName}" online map par nahi mila. Gaon mein pahunch kar Live GPS se save karein.`);
+                    showToast('Gaon online map par nahi mila.', 'error');
+                }
+            } catch (err) {
+                showPinStatus('⚠️ Internet off hai. Gaon mein pahunch kar Live GPS se save karein.');
+                showToast('Internet connection check karein.', 'error');
+            }
+        }
+
+        function deleteGaonPin(key) {
+            const name = state.savedPins[key]?.name || key;
+            delete state.savedPins[key];
+            saveState();
+            renderAll();
+            showToast(`🗑️ ${name} ka Pin delete ho gaya.`);
+        }
+
+        // ==========================================
+        // 4. REAL USER GPS & NEAREST-NEIGHBOR ROUTE
+        // ==========================================
+        function fetchUserGPS(showFeedback = true) {
+            const btn = document.getElementById('gpsBtn');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Live GPS Le Rahe Hain...</span>`;
+
+            const onSuccess = (pos) => {
+                state.userLocation = {
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    label: `Live GPS On (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`
+                };
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+                optimizeRouteNearestNeighbor();
+                saveState();
+                renderAll();
+                if (showFeedback) showToast('📡 Aapki Live Location mil gayi! Nearest Route taiyaar hai.');
+            };
+
+            const onError = () => {
+                state.userLocation = null;
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+                saveState();
+                renderAll();
+                if (showFeedback) showToast('GPS Off hai — Phone ki Location On karein aur HTTPS link se kholein.', 'error');
+            };
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(onSuccess, onError, {
+                    enableHighAccuracy: true,
+                    timeout: 8000
+                });
+            } else {
+                onError();
+            }
+        }
+
+        function getActiveVillageEntries() {
+            const map = new Map();
+            state.parcels.forEach(p => {
+                const key = p.village.trim().toLowerCase();
+                if (!map.has(key)) {
+                    map.set(key, p.village.trim());
+                }
+            });
+            return map;
+        }
+
+        function optimizeRouteNearestNeighbor() {
+            const activeMap = getActiveVillageEntries();
+            const keys = Array.from(activeMap.keys());
+            if (keys.length === 0) {
+                state.villageOrder = [];
+                return;
+            }
+
+            if (!state.userLocation) {
+                // Keep existing order when GPS is off
+                const valid = state.villageOrder.filter(k => keys.includes(k));
+                keys.forEach(k => { if (!valid.includes(k)) valid.push(k); });
+                state.villageOrder = valid;
+                return;
+            }
+
+            const pinnedKeys = keys.filter(k => state.savedPins[k]);
+            const unpinnedKeys = keys.filter(k => !state.savedPins[k]);
+
+            const ordered = [];
+            let currLat = state.userLocation.lat;
+            let currLng = state.userLocation.lng;
+
+            const remaining = [...pinnedKeys];
+            while (remaining.length > 0) {
+                let bestIdx = 0;
+                let bestDist = Infinity;
+                for (let i = 0; i < remaining.length; i++) {
+                    const pin = state.savedPins[remaining[i]];
+                    const d = haversineKm(currLat, currLng, pin.lat, pin.lng);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestIdx = i;
+                    }
+                }
+                const nextKey = remaining.splice(bestIdx, 1)[0];
+                ordered.push(nextKey);
+                currLat = state.savedPins[nextKey].lat;
+                currLng = state.savedPins[nextKey].lng;
+            }
+
+            state.villageOrder = [...ordered, ...unpinnedKeys];
+        }
+
+        function computeRouteMetrics() {
+            const activeMap = getActiveVillageEntries();
+            const activeKeys = Array.from(activeMap.keys());
+
+            const validOrder = state.villageOrder.filter(k => activeKeys.includes(k));
+            activeKeys.forEach(k => {
+                if (!validOrder.includes(k)) validOrder.push(k);
+            });
+            state.villageOrder = validOrder;
+
+            const stops = [];
+            let prevLat = state.userLocation ? state.userLocation.lat : null;
+            let prevLng = state.userLocation ? state.userLocation.lng : null;
+            let cumKm = 0;
+            let totalMins = 0;
+
+            validOrder.forEach(key => {
+                const pin = state.savedPins[key] || null;
+                const displayName = pin ? pin.name : activeMap.get(key);
+                const vParcels = state.parcels.filter(p => p.village.trim().toLowerCase() === key);
+
+                let legKm = null;
+                let legMins = null;
+                if (pin && prevLat !== null && prevLng !== null) {
+                    legKm = haversineKm(prevLat, prevLng, pin.lat, pin.lng);
+                    legMins = estimateBikeMins(legKm);
+                    cumKm = Number((cumKm + legKm).toFixed(1));
+                    totalMins += legMins;
+                }
+                if (pin) {
+                    prevLat = pin.lat;
+                    prevLng = pin.lng;
+                }
+
+                stops.push({
+                    key,
+                    name: displayName,
+                    hasPin: !!pin,
+                    lat: pin ? pin.lat : null,
+                    lng: pin ? pin.lng : null,
+                    legKm,
+                    legMins,
+                    cumKm: (pin && legKm !== null) ? cumKm : null,
+                    parcels: vParcels
+                });
+            });
+
+            computedRoute = { stops, totalKm: cumKm, totalMins };
+        }
+
+        function moveVillage(index, direction) {
+            const targetIdx = index + direction;
+            if (targetIdx < 0 || targetIdx >= state.villageOrder.length) return;
+            const temp = state.villageOrder[index];
+            state.villageOrder[index] = state.villageOrder[targetIdx];
+            state.villageOrder[targetIdx] = temp;
+            saveState();
+            renderAll();
+        }
+
+        // ==========================================
+        // 5. GOOGLE MAPS & WHATSAPP LINKS
+        // ==========================================
+        function getGoogleMapsStopUrl(stop) {
+            if (stop.hasPin) {
+                if (state.userLocation) {
+                    return `https://www.google.com/maps/dir/?api=1&origin=${state.userLocation.lat},${state.userLocation.lng}&destination=${stop.lat},${stop.lng}&travelmode=driving`;
+                }
+                return `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}&travelmode=driving`;
+            }
+            return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.name + ', India')}`;
+        }
+
+        function getGoogleMapsFullRouteUrl() {
+            const pinnedStops = computedRoute.stops.filter(s => s.hasPin);
+            if (pinnedStops.length === 0) return '#';
+            const dest = `${pinnedStops[pinnedStops.length - 1].lat},${pinnedStops[pinnedStops.length - 1].lng}`;
+            const waypoints = pinnedStops.slice(0, -1).map(s => `${s.lat},${s.lng}`).join('|');
+            let url = `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving`;
+            if (state.userLocation) {
+                url += `&origin=${state.userLocation.lat},${state.userLocation.lng}`;
+            }
+            if (waypoints) url += `&waypoints=${encodeURIComponent(waypoints)}`;
+            return url;
+        }
+
+        function formatPhoneForWa(phone) {
+            const digits = String(phone || '').replace(/\D/g, '');
+            return digits.length === 10 ? '91' + digits : digits;
+        }
+
+        function get10MinAlertLink(p) {
+            const waPhone = formatPhoneForWa(p.phone);
+            const amtText = p.type === 'pickup' ? 'Return Pickup' : (p.cod > 0 ? `₹${p.cod} COD` : 'Prepaid');
+            const msg = `Namaste ${p.name} ji, aapka ${amtText} ka parcel 10 min mein ${p.village} pahunch raha hai. Kripya taiyaar rahein.`;
+            return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
+        }
+
+        function getLocationRequestLink(p) {
+            const waPhone = formatPhoneForWa(p.phone);
+            const msg = `Namaste ${p.name} ji, main aapka parcel leke aaya hoon. Kripya apna live location WhatsApp par bhej dijiye.`;
+            return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
+        }
+
+        // ==========================================
+        // 8. INTERACTIVE LEAFLET MAP (REAL GPS ONLY)
+        // ==========================================
+        function initOrUpdateMap() {
+            const offlineNotice = document.getElementById('mapOfflineNotice');
+            if (!navigator.onLine || typeof L === 'undefined') {
+                offlineNotice.classList.remove('hidden');
+                if (typeof L === 'undefined') return;
+            } else {
+                offlineNotice.classList.add('hidden');
+            }
+
+            const firstPin = computedRoute.stops.find(s => s.hasPin);
+            const initCenter = state.userLocation
+                ? [state.userLocation.lat, state.userLocation.lng]
+                : (firstPin ? [firstPin.lat, firstPin.lng] : [22.5937, 78.9629]);
+            const initZoom = (state.userLocation || firstPin) ? 12 : 5;
+
+            if (!leafletMap) {
+                leafletMap = L.map('leafletMap', { zoomControl: true }).setView(initCenter, initZoom);
+                const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18,
+                    attribution: '© OpenStreetMap'
+                }).addTo(leafletMap);
+                tiles.on('tileerror', () => offlineNotice.classList.remove('hidden'));
+                mapLayerGroup = L.layerGroup().addTo(leafletMap);
+            }
+
+            mapLayerGroup.clearLayers();
+            const latLngs = [];
+
+            if (state.userLocation) {
+                const startIcon = L.divIcon({
+                    className: '',
+                    html: `<div class="custom-pin bg-blue-600 w-9 h-9 text-[10px]">START</div>`,
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18]
+                });
+                L.marker([state.userLocation.lat, state.userLocation.lng], { icon: startIcon })
+                    .bindPopup(`<b>📍 Aapki Live Location</b>`)
+                    .addTo(mapLayerGroup);
+                latLngs.push([state.userLocation.lat, state.userLocation.lng]);
+            }
+
+            computedRoute.stops.forEach((stop, idx) => {
+                if (!stop.hasPin) return;
+                const pendingCount = stop.parcels.filter(p => p.status === 'pending').length;
+                const bgClass = pendingCount === 0 ? 'bg-emerald-600' : 'bg-orange-500';
+                const stopIcon = L.divIcon({
+                    className: '',
+                    html: `<div class="custom-pin ${bgClass} w-8 h-8 text-sm">${idx + 1}</div>`,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const distLabel = stop.legKm !== null
+                    ? (idx === 0 ? `Aapki Location se ${stop.legKm} km (~${stop.legMins} min)` : `Pichle Gaon se ${stop.legKm} km aage (~${stop.legMins} min)`)
+                    : 'KM dekhne ke liye GPS On karein';
+
+                const popupHtml = `
+                    <div style="min-width:160px">
+                        <div style="font-weight:800;font-size:14px;color:#0f172a">Stop ${idx + 1}: ${escapeHtml(stop.name)}</div>
+                        <div style="font-size:11px;color:#475569;margin-top:2px">Total: ${stop.parcels.length} • Baki: <b>${pendingCount}</b></div>
+                        <div style="font-size:11px;color:#047857;font-weight:700;margin-top:4px">🏍️ ${distLabel}</div>
+                        <a href="${getGoogleMapsStopUrl(stop)}" target="_blank" rel="noopener" style="display:block;margin-top:8px;text-align:center;background:#2563eb;color:white;padding:5px 8px;border-radius:8px;font-weight:700;font-size:11px;text-decoration:none">
+                            🗺️ Rasta Dekho (Google Maps)
+                        </a>
+                    </div>
+                `;
+
+                L.marker([stop.lat, stop.lng], { icon: stopIcon }).bindPopup(popupHtml).addTo(mapLayerGroup);
+                latLngs.push([stop.lat, stop.lng]);
+            });
+
+            if (latLngs.length > 1) {
+                L.polyline(latLngs, { color: '#4f46e5', weight: 4, opacity: 0.85, dashArray: '8, 8' }).addTo(mapLayerGroup);
+            }
+
+            const pinnedCount = computedRoute.stops.filter(s => s.hasPin).length;
+            document.getElementById('mapSummaryText').textContent = state.userLocation
+                ? `${pinnedCount} Pinned Stops • ${computedRoute.totalKm} km (~${computedRoute.totalMins} min)`
+                : `${pinnedCount} Pinned Stops • GPS Off hai`;
+            const mapGmapsBtn = document.getElementById('mapFullGmapsBtn');
+            mapGmapsBtn.href = getGoogleMapsFullRouteUrl();
+            mapGmapsBtn.classList.toggle('hidden', pinnedCount === 0);
+
+            fitMapToRoute();
+        }
+
+        function fitMapToRoute() {
+            if (!leafletMap) return;
+            const pts = [];
+            if (state.userLocation) pts.push([state.userLocation.lat, state.userLocation.lng]);
+            computedRoute.stops.forEach(s => { if (s.hasPin) pts.push([s.lat, s.lng]); });
+            if (pts.length > 1) leafletMap.fitBounds(L.latLngBounds(pts), { padding: [35, 35] });
+            else if (pts.length === 1) leafletMap.setView(pts[0], 13);
+        }
+
+        function markDelivered(parcelId, payMode) {
+            const p = state.parcels.find(x => x.id === parcelId);
+            if (!p) return;
+            p.status = 'delivered';
+            p.payMode = payMode;
+            p.returnReason = null;
+            state.openReturnBoxId = null;
+            saveState();
+            renderAll();
+
+            if (payMode === 'cash') showToast(`✓ ${p.name} — ₹${p.cod} Cash Mila!`);
+            else if (payMode === 'upi') showToast(`✓ ${p.name} — ₹${p.cod} UPI Mila!`);
+            else if (payMode === 'pickup') showToast(`✓ ${p.name} — Return Pickup Ho Gaya!`);
+            else showToast(`✓ ${p.name} — Parcel Delivered!`);
+        }
+
+        function toggleReturnReasonBox(parcelId) {
+            state.openReturnBoxId = (state.openReturnBoxId === parcelId) ? null : parcelId;
+            renderRouteTab();
+        }
+
+        function markReturned(parcelId, reason) {
+            const p = state.parcels.find(x => x.id === parcelId);
+            if (!p) return;
+            p.status = 'return';
+            p.payMode = null;
+            p.returnReason = reason;
+            state.openReturnBoxId = null;
+            saveState();
+            renderAll();
+            showToast(`Return Mark Hua: ${reason}`, 'error');
+        }
+
+        function undoParcelStatus(parcelId) {
+            const p = state.parcels.find(x => x.id === parcelId);
+            if (!p) return;
+            p.status = 'pending';
+            p.payMode = null;
+            p.returnReason = null;
+            saveState();
+            renderAll();
+            showToast(`${p.name} wapas Pending mein aa gaya.`);
+        }
+
+        // ==========================================
+        // 9. UI RENDERING
+        // ==========================================
+        function renderHeaderStats() {
+            document.getElementById('statTotal').textContent = state.parcels.length;
+            document.getElementById('statPending').textContent = state.parcels.filter(p => p.status === 'pending').length;
+            document.getElementById('statDelivered').textContent = state.parcels.filter(p => p.status === 'delivered').length;
+            document.getElementById('statReturn').textContent = state.parcels.filter(p => p.status === 'return').length;
+        }
+
+        function renderParcelCard(p, bagNo) {
+            const isPickup = p.type === 'pickup';
+            const isCod = !isPickup && Number(p.cod) > 0;
+            const isPending = p.status === 'pending';
+            const isDelivered = p.status === 'delivered';
+            const showReasons = state.openReturnBoxId === p.id;
+
+            return `
+                <div class="rounded-2xl p-3.5 border transition-all ${
+                    isPending ? 'bg-white border-slate-200 shadow-xs'
+                    : isDelivered ? 'bg-emerald-50/50 border-emerald-200'
+                    : 'bg-rose-50/50 border-rose-200'
+                }">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                            <div class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-center shrink-0">
+                                <p class="text-[9px] font-bold text-slate-300 uppercase leading-none">Bag</p>
+                                <p class="text-sm font-black leading-tight">#${bagNo}</p>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <h4 class="font-extrabold text-sm text-slate-900 truncate ${!isPending ? 'line-through text-slate-500' : ''}">
+                                    ${escapeHtml(p.name)}
+                                </h4>
+                                <p class="text-xs font-semibold text-slate-500 tabular-nums mt-0.5">📞 ${escapeHtml(p.phone)}</p>
+                            </div>
+                        </div>
+                        <div class="shrink-0">
+                            ${isPickup
+                                ? `<span class="inline-block px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-purple-100 text-purple-800 border border-purple-300">🔄 Return Pickup</span>`
+                                : isCod
+                                    ? `<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">₹${p.cod} COD</span>`
+                                    : `<span class="inline-block px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">Prepaid</span>`
+                            }
+                        </div>
+                    </div>
+
+                    <div class="mt-2.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300/90 text-amber-950 text-xs font-bold flex items-start gap-1.5">
+                        <span class="shrink-0">📍</span>
+                        <span>${escapeHtml(p.landmark)}</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5 mt-2.5">
+                        <a href="tel:${escapeHtml(p.phone)}" class="py-2 px-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-800 font-extrabold text-[11px] text-center border border-indigo-200 transition">📞 Call Karo</a>
+                        <a href="${get10MinAlertLink(p)}" target="_blank" rel="noopener" class="py-2 px-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-800 font-extrabold text-[11px] text-center border border-emerald-200 transition">💬 10 Min Alert</a>
+                        <a href="${getLocationRequestLink(p)}" target="_blank" rel="noopener" class="py-2 px-1 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-800 font-extrabold text-[11px] text-center border border-sky-200 transition">📍 Location</a>
+                    </div>
+
+                    ${isPending ? `
+                        <div class="mt-2.5 pt-2.5 border-t border-slate-100">
+                            ${isPickup ? `
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button onclick="markDelivered('${p.id}', 'pickup')" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-extrabold text-xs transition">✓ Pickup Ho Gaya</button>
+                                    <button onclick="toggleReturnReasonBox('${p.id}')" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold text-xs transition">✕ Return</button>
+                                </div>
+                            ` : isCod ? `
+                                <div class="grid grid-cols-3 gap-1.5">
+                                    <button onclick="markDelivered('${p.id}', 'cash')" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs transition">💵 Cash Mila</button>
+                                    <button onclick="markDelivered('${p.id}', 'upi')" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs transition">📱 UPI Mila</button>
+                                    <button onclick="toggleReturnReasonBox('${p.id}')" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold text-xs transition">✕ Return</button>
+                                </div>
+                            ` : `
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button onclick="markDelivered('${p.id}', 'prepaid')" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs transition">✓ Delivered (Prepaid)</button>
+                                    <button onclick="toggleReturnReasonBox('${p.id}')" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold text-xs transition">✕ Return</button>
+                                </div>
+                            `}
+
+                            ${showReasons ? `
+                                <div class="mt-2.5 p-2.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                                    <p class="text-[11px] font-extrabold text-rose-800">Return ka karan chuno:</p>
+                                    <div class="grid grid-cols-2 gap-1.5">
+                                        ${RETURN_REASONS.map(r => `
+                                            <button onclick="markReturned('${p.id}', '${r}')" class="py-2 px-2 rounded-lg bg-white hover:bg-rose-600 hover:text-white text-rose-800 font-bold text-[11px] border border-rose-200 transition">${r}</button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    ` : `
+                        <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 flex items-center justify-between gap-2">
+                            ${isDelivered ? `
+                                <span class="text-xs font-extrabold text-emerald-700">✓ ${p.payMode === 'cash' ? `Cash Mila (₹${p.cod})` : p.payMode === 'upi' ? `UPI Mila (₹${p.cod})` : p.payMode === 'pickup' ? 'Return Pickup Done' : 'Delivered (Prepaid)'}</span>
+                            ` : `
+                                <span class="text-xs font-extrabold text-rose-700">✕ Return: ${escapeHtml(p.returnReason || 'Cancelled')}</span>
+                            `}
+                            <button onclick="undoParcelStatus('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-[11px] shrink-0">↩ Undo</button>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderRouteTab() {
+            const banner = document.getElementById('gpsStatusBanner');
+            const statusLbl = document.getElementById('gpsStatusLabel');
+            const retryBtn = document.getElementById('gpsRetryBtn');
+
+            if (state.userLocation) {
+                banner.className = 'flex items-center justify-between gap-2 text-[11px] bg-emerald-50 px-2.5 py-2 rounded-lg border border-emerald-200';
+                statusLbl.className = 'font-bold text-emerald-800 truncate';
+                statusLbl.textContent = `📍 ${state.userLocation.label}`;
+                retryBtn.className = 'px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] shrink-0 transition';
+                retryBtn.textContent = '🔄 Refresh';
+            } else {
+                banner.className = 'flex items-center justify-between gap-2 text-[11px] bg-rose-50 px-2.5 py-2 rounded-lg border border-rose-200';
+                statusLbl.className = 'font-bold text-rose-800 truncate';
+                statusLbl.textContent = '⚠️ GPS Off hai — Phone ki Location On karein';
+                retryBtn.className = 'px-2 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[10px] shrink-0 transition';
+                retryBtn.textContent = '🔄 GPS Retry';
+            }
+
+            document.getElementById('summaryStops').textContent = computedRoute.stops.length;
+            document.getElementById('summaryKm').textContent = `${computedRoute.totalKm} km`;
+            document.getElementById('summaryTime').textContent = `~${computedRoute.totalMins} min`;
+
+            const fullBtn = document.getElementById('fullRouteGmapsBtn');
+            const container = document.getElementById('routeListContainer');
+            const emptyState = document.getElementById('routeEmptyState');
+
+            if (computedRoute.stops.length === 0) {
+                fullBtn.classList.add('hidden');
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            const hasAnyPin = computedRoute.stops.some(s => s.hasPin);
+            fullBtn.classList.toggle('hidden', !hasAnyPin);
+            if (hasAnyPin) fullBtn.href = getGoogleMapsFullRouteUrl();
+
+            const bagMap = getBagNumberMap();
+            container.innerHTML = computedRoute.stops.map((stop, idx) => {
+                const sortedParcels = [...stop.parcels].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+                const pendingCount = stop.parcels.filter(p => p.status === 'pending').length;
+
+                const distInfo = stop.hasPin
+                    ? (stop.legKm !== null
+                        ? (idx === 0
+                            ? `Aapki Location se ${stop.legKm} km (~${stop.legMins} min)`
+                            : `Pichle Gaon se ${stop.legKm} km aage (~${stop.legMins} min)`)
+                        : 'KM dekhne ke liye upar GPS On karein')
+                    : 'Pin save nahi hai — KM dekhne ke liye Pin Save Karo';
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="bg-slate-900 text-white px-3.5 py-3 space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-start gap-2 min-w-0">
+                                    <span class="px-2.5 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-xs shrink-0 mt-0.5">Stop ${idx + 1}</span>
+                                    <div class="min-w-0">
+                                        <h3 class="font-extrabold text-base truncate leading-tight">${escapeHtml(stop.name)}</h3>
+                                        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                            ${stop.hasPin
+                                                ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-extrabold">✓ Pin Saved (Offline Ready)</span>`
+                                                : `<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/40 text-[10px] font-extrabold">⚠ Pin Save Karo</span>`
+                                            }
+                                            <span class="text-[11px] text-slate-300 font-semibold">• Baki: <b class="text-amber-300">${pendingCount}/${stop.parcels.length}</b></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button onclick="moveVillage(${idx}, -1)" title="Upar Le Jao" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">▲</button>
+                                    <button onclick="moveVillage(${idx}, 1)" title="Niche Le Jao" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">▼</button>
+                                </div>
+                            </div>
+
+                            <!-- Distance & Quick Actions Bar -->
+                            <div class="bg-white/10 rounded-xl px-2.5 py-2 border border-white/10 space-y-2">
+                                <p class="text-[11px] font-extrabold ${stop.hasPin ? 'text-emerald-300' : 'text-amber-200'}">🏍️ ${distInfo}</p>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button onclick="quickSavePinFromCard('${escapeHtml(stop.name)}')" class="py-1.5 px-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-extrabold text-[11px] transition">
+                                        📍 ${stop.hasPin ? 'Pin Update Karo' : 'Pin Save Karo'}
+                                    </button>
+                                    <a href="${getGoogleMapsStopUrl(stop)}" target="_blank" rel="noopener" class="py-1.5 px-2 rounded-lg bg-sky-400 hover:bg-sky-300 active:scale-95 text-slate-950 font-extrabold text-[11px] text-center transition">
+                                        🗺️ Rasta Dekho
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-3 space-y-2.5 bg-slate-100/70">
+                            ${sortedParcels.map(p => renderParcelCard(p, bagMap[p.id])).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSavedPinsTab() {
+            const keys = Object.keys(state.savedPins);
+            document.getElementById('savedPinsCountBadge').textContent = keys.length;
+
+            // Update datalist & quick chips in Add Parcel form
+            const datalist = document.getElementById('savedVillagesDatalist');
+            const chips = document.getElementById('villageChipsContainer');
+            datalist.innerHTML = keys.map(k => `<option value="${escapeHtml(state.savedPins[k].name)}">`).join('');
+            chips.innerHTML = keys.map(k => {
+                const v = state.savedPins[k];
+                return `<button type="button" onclick="document.getElementById('inputVillage').value='${escapeHtml(v.name)}'" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-200 transition">📍 ${escapeHtml(v.name)}</button>`;
+            }).join('');
+
+            const container = document.getElementById('savedPinsListContainer');
+            if (keys.length === 0) {
+                container.innerHTML = `<div class="text-center py-6 text-xs font-semibold text-slate-500">Abhi koi Gaon Pin save nahi hai. Upar Gaon ka naam likh kar save karein!</div>`;
+                return;
+            }
+
+            container.innerHTML = keys.map(k => {
+                const pin = state.savedPins[k];
+                const distText = state.userLocation
+                    ? `• ~${haversineKm(state.userLocation.lat, state.userLocation.lng, pin.lat, pin.lng)} km door`
+                    : '';
+                return `
+                    <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(pin.name)}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold shrink-0">${escapeHtml(pin.source || 'Saved')}</span>
+                            </div>
+                            <p class="text-[11px] font-semibold text-slate-500 mt-0.5 tabular-nums">
+                                ${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)} ${distText}
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="document.getElementById('pinVillageInput').value='${escapeHtml(pin.name)}'; showToast('Naam bhar gaya — ab naya Pin Save dabao');" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">Update</button>
+                            <button onclick="deleteGaonPin('${k}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] border border-rose-200">Delete</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getBagNumberMap() {
+            const map = {};
+            let counter = 1;
+            computedRoute.stops.forEach(stop => {
+                stop.parcels.forEach(p => {
+                    map[p.id] = counter++;
+                });
+            });
+            return map;
+        }
+
+        function renderHisabTab() {
+            const cashTotal = state.parcels
+                .filter(p => p.status === 'delivered' && p.payMode === 'cash')
+                .reduce((sum, p) => sum + (Number(p.cod) || 0), 0);
+
+            const upiTotal = state.parcels
+                .filter(p => p.status === 'delivered' && p.payMode === 'upi')
+                .reduce((sum, p) => sum + (Number(p.cod) || 0), 0);
+
+            const deliveredCount = state.parcels.filter(p => p.status === 'delivered').length;
+            const returnParcels = state.parcels.filter(p => p.status === 'return');
+            const pendingCount = state.parcels.filter(p => p.status === 'pending').length;
+
+            document.getElementById('hisabTotalCollection').textContent = `₹${cashTotal + upiTotal}`;
+            document.getElementById('hisabCash').textContent = `₹${cashTotal}`;
+            document.getElementById('hisabUpi').textContent = `₹${upiTotal}`;
+            document.getElementById('hisabDeliveredCount').textContent = deliveredCount;
+            document.getElementById('hisabReturnCount').textContent = returnParcels.length;
+            document.getElementById('hisabPendingCount').textContent = pendingCount;
+            document.getElementById('returnListBadge').textContent = returnParcels.length;
+
+            const container = document.getElementById('returnListContainer');
+            if (returnParcels.length === 0) {
+                container.innerHTML = `<div class="text-center py-5 text-xs font-semibold text-slate-500">Koi Return parcel nahi hai — shaandar kaam!</div>`;
+                return;
+            }
+
+            const bagMap = getBagNumberMap();
+            container.innerHTML = returnParcels.map(p => `
+                <div class="bg-white rounded-xl p-3 border border-rose-200 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span class="px-2 py-1 rounded-lg bg-slate-900 text-white font-black text-xs shrink-0">#${bagMap[p.id] || '-'}</span>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(p.name)}</p>
+                            <p class="text-[11px] font-bold text-rose-700 truncate">${escapeHtml(p.village)} • ${escapeHtml(p.returnReason || 'Return')}</p>
+                        </div>
+                    </div>
+                    <button onclick="undoParcelStatus('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] shrink-0">↩ Undo</button>
+                </div>
+            `).join('');
+        }
+
+        function renderAll() {
+            computeRouteMetrics();
+            renderHeaderStats();
+            renderRouteTab();
+            renderSavedPinsTab();
+            renderHisabTab();
+            const mapPanel = document.getElementById('tab-map');
+            if (mapPanel && !mapPanel.classList.contains('hidden')) {
+                initOrUpdateMap();
+            }
+        }
+
+        // ==========================================
+        // 10. NAVIGATION & HELPERS
+        // ==========================================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-indigo-700', 'bg-indigo-50');
+                btn.classList.add('text-slate-500');
+            });
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.add('text-indigo-700', 'bg-indigo-50');
+            activeBtn.classList.remove('text-slate-500');
+
+            if (tabName === 'map') {
+                setTimeout(() => {
+                    initOrUpdateMap();
+                    if (leafletMap) leafletMap.invalidateSize();
+                }, 120);
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-xl border text-center transition-all duration-300 ${
+                type === 'error' ? 'bg-rose-600 text-white border-rose-700' : 'bg-slate-900 text-white border-slate-700'
+            }`;
+            toast.textContent = msg;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        // ==========================================
+        // 11. CAMERA, VOICE & FORM EVENTS
+        // ==========================================
+        document.getElementById('openCameraBtn').addEventListener('click', () => {
+            document.getElementById('stickerCameraInput').click();
+        });
+
+        document.getElementById('stickerCameraInput').addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+
+            const previewBox = document.getElementById('scanPreviewBox');
+            const previewImg = document.getElementById('scanPreviewImg');
+            const statusMsg = document.getElementById('scanStatusMsg');
+
+            previewImg.src = URL.createObjectURL(file);
+            previewBox.classList.remove('hidden');
+            statusMsg.textContent = '📷 Sticker padha ja raha hai (Real OCR)...';
+
+            try {
+                if (typeof Tesseract === 'undefined') {
+                    throw new Error('OCR library load nahi hui');
+                }
+                const result = await Tesseract.recognize(file, 'eng');
+                const rawText = (result.data && result.data.text) ? result.data.text : '';
+                const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+                // Extract 10-digit Indian mobile number
+                const phoneMatch = rawText.match(/(?:\+91[\s-]?)?[6-9]\d{9}/);
+                if (phoneMatch) {
+                    document.getElementById('inputPhone').value = phoneMatch[0].replace(/\D/g, '').slice(-10);
+                }
+
+                // Extract COD amount (e.g. COD 450, Rs 450, ₹450)
+                const codMatch = rawText.match(/(?:COD|Rs\.?|INR|₹)\s*[:\-]?\s*(\d{2,5})/i);
+                if (codMatch) {
+                    document.getElementById('inputCod').value = parseInt(codMatch[1], 10);
+                    document.getElementById('inputPayType').value = 'cod';
+                }
+
+                // Extract first readable name line
+                const nameLine = lines.find(l => /^[A-Za-z\s\.]{3,32}$/.test(l) && !/flipkart|amazon|meesho|delhivery|ekart|cod|prepaid/i.test(l));
+                if (nameLine) {
+                    document.getElementById('inputName').value = nameLine;
+                }
+
+                // Match any saved village name automatically
+                const lowerRaw = rawText.toLowerCase();
+                const matchedPinKey = Object.keys(state.savedPins).find(k => lowerRaw.includes(k));
+                if (matchedPinKey) {
+                    document.getElementById('inputVillage').value = state.savedPins[matchedPinKey].name;
+                }
+
+                // Put remaining address text in landmark for quick edit
+                const addrLines = lines.filter(l => l !== nameLine).slice(0, 2).join(', ');
+                if (addrLines && !document.getElementById('inputLandmark').value) {
+                    document.getElementById('inputLandmark').value = addrLines.slice(0, 80);
+                }
+
+                statusMsg.textContent = '✓ Sticker Scan Complete! Details check karke Save karein.';
+                showToast('✓ Sticker padh liya gaya! Check karke Save dabayein.');
+            } catch (err) {
+                statusMsg.textContent = '⚠️ Photo saaf nahi thi ya internet off hai — details khud bhar lein.';
+                showToast('Sticker saaf nahi padha gaya, details manually bhar lein.', 'error');
+            } finally {
+                e.target.value = '';
+            }
+        });
+
+        // Voice Input (Web Speech API)
+        document.getElementById('voiceInputBtn').addEventListener('click', () => {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showToast('Aapke browser mein Voice Input support nahi hai.', 'error');
+                return;
+            }
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'en-IN';
+            recognition.interimResults = false;
+            showToast('🎤 Boliye (Jaise: "Rampur Hanuman Mandir")...');
+
+            recognition.onresult = (event) => {
+                const spoken = event.results[0][0].transcript.trim();
+                const words = spoken.split(' ');
+                if (!document.getElementById('inputVillage').value && words.length > 0) {
+                    document.getElementById('inputVillage').value = words[0];
+                    if (words.length > 1) {
+                        document.getElementById('inputLandmark').value = words.slice(1).join(' ');
+                    }
+                } else {
+                    document.getElementById('inputLandmark').value = spoken;
+                }
+                showToast(`✓ Sun liya: "${spoken}"`);
+            };
+            recognition.onerror = () => showToast('Aawaz samajh nahi aayi, dubara try karein.', 'error');
+            recognition.start();
+        });
+
+        document.getElementById('inputPayType').addEventListener('change', (e) => {
+            if (e.target.value === 'prepaid') document.getElementById('inputCod').value = 0;
+        });
+
+        document.getElementById('addParcelForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('inputName').value.trim();
+            const phone = document.getElementById('inputPhone').value.trim();
+            const village = document.getElementById('inputVillage').value.trim();
+            const landmark = document.getElementById('inputLandmark').value.trim();
+            const payType = document.getElementById('inputPayType').value;
+            const cod = payType === 'prepaid' ? 0 : (Number(document.getElementById('inputCod').value) || 0);
+            const type = document.querySelector('input[name="parcelType"]:checked').value;
+
+            if (!name || !village || !landmark) return;
+
+            state.parcels.push({
+                id: 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                name,
+                phone,
+                village,
+                landmark,
+                cod: type === 'pickup' ? 0 : cod,
+                type,
+                status: 'pending',
+                payMode: null,
+                returnReason: null
+            });
+
+            optimizeRouteNearestNeighbor();
+            saveState();
+
+            e.target.reset();
+            document.getElementById('inputCod').value = 0;
+            document.getElementById('scanPreviewBox').classList.add('hidden');
+
+            renderAll();
+            switchTab('route');
+            showToast(`✓ ${name} ka parcel ${village} mein save ho gaya!`);
+        });
+
+        // Reset Parcels ONLY (Preserves Saved Gaon Pins!)
+        document.getElementById('openClearModalBtn').addEventListener('click', () => {
+            document.getElementById('confirmModal').classList.remove('hidden');
+        });
+        document.getElementById('cancelClearBtn').addEventListener('click', () => {
+            document.getElementById('confirmModal').classList.add('hidden');
+        });
+        document.getElementById('confirmClearBtn').addEventListener('click', () => {
+            state.parcels = [];
+            state.villageOrder = [];
+            state.openReturnBoxId = null;
+            saveState(); // savedPins remains untouched!
+            renderAll();
+            document.getElementById('confirmModal').classList.add('hidden');
+            switchTab('route');
+            showToast('Naya din shuru! Saare Saved Gaon Pins safe hain.');
+        });
+
+        // ==========================================
+        // 12. GENERATE PNG APP DP & PWA MANIFEST
+        // ==========================================
+        function initAppIconAndManifest() {
+            const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+                <defs>
+                    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#0f172a"/>
+                        <stop offset="100%" stop-color="#059669"/>
+                    </linearGradient>
+                </defs>
+                <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+                <path d="M110 390 Q200 320 256 355 T402 315" fill="none" stroke="#34d399" stroke-width="22" stroke-linecap="round" stroke-dasharray="26 20" opacity="0.85"/>
+                <path d="M256 88 C185 88 128 145 128 216 C128 302 256 416 256 416 C256 416 384 302 384 216 C384 145 327 88 256 88 Z" fill="#ffffff"/>
+                <path d="M256 144 L318 176 L318 248 L256 280 L194 248 L194 176 Z" fill="#f59e0b"/>
+                <path d="M256 144 L318 176 L256 208 L194 176 Z" fill="#fcd34d"/>
+                <path d="M256 208 L256 280" stroke="#b45309" stroke-width="8"/>
+            </svg>`;
+
+            const img = new Image();
+            const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+            const svgUrl = URL.createObjectURL(svgBlob);
+
+            img.onload = () => {
+                try {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 512;
+                    canvas.height = 512;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, 512, 512);
+                    const pngDataUrl = canvas.toDataURL('image/png');
+
+                    // Set Apple Touch Icon & Favicon
+                    const appleIcon = document.getElementById('appleTouchIcon');
+                    if (appleIcon) appleIcon.href = pngDataUrl;
+
+                    // Build Dynamic PWA Manifest for Android Chrome "Add to Home Screen"
+                    const manifest = {
+                        name: 'RouteSathi',
+                        short_name: 'RouteSathi',
+                        description: 'Delivery Boy Ka Asli Sathi — Smart Gaon Route & Hisab',
+                        start_url: '.',
+                        display: 'standalone',
+                        background_color: '#0f172a',
+                        theme_color: '#0f172a',
+                        icons: [
+                            { src: pngDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                        ]
+                    };
+                    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                    const manifestEl = document.getElementById('pwaManifest');
+                    if (manifestEl) manifestEl.href = URL.createObjectURL(manifestBlob);
+                } catch (err) {
+                    console.warn('App DP generation skipped:', err);
+                } finally {
+                    URL.revokeObjectURL(svgUrl);
+                }
+            };
+            img.src = svgUrl;
+        }
+
+        // Init
+        window.onload = () => {
+            initAppIconAndManifest();
+            loadState();
+            renderAll();
+            // Automatically try real GPS on launch
+            if (navigator.geolocation) {
+                fetchUserGPS(false);
+            }
+        };
+    </script>
+</body>
+</html>
